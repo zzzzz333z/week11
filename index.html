@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Week 11｜介面效率挑戰：High Load vs Good UI</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:rgba(255,255,255,0.08);
+      --border:rgba(255,255,255,0.16);
+      --text:#e5e7eb;
+      --muted:rgba(229,231,235,0.72);
+      --shadow:rgba(0,0,0,0.36);
+      --radius:18px;
+      --focus:rgba(59,130,246,0.35);
+      --good:rgba(34,197,94,0.18);
+      --bad:rgba(239,68,68,0.18);
+      --warn:rgba(245,158,11,0.18);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100svh;
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(1100px 900px at 18% 15%, rgba(59,130,246,0.14), transparent 60%),
+        radial-gradient(1000px 850px at 80% 76%, rgba(245,158,11,0.12), transparent 60%),
+        radial-gradient(900px 700px at 55% 35%, rgba(34,197,94,0.10), transparent 60%),
+        var(--bg);
+      display:grid;
+      place-items:center;
+      padding:16px;
+    }
+    .app{width:min(1180px,100%);display:grid;gap:14px}
+    .header{
+      padding:16px;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:0 18px 44px var(--shadow);
+      backdrop-filter:blur(10px);
+      display:grid;
+      gap:8px;
+    }
+    h1{margin:0;font-size:clamp(18px,2.8vw,26px);font-weight:900;line-height:1.2}
+    .sub{margin:0;color:var(--muted);font-size:13.5px;line-height:1.7}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .pill{
+      display:inline-flex;gap:8px;align-items:center;
+      border:1px solid rgba(255,255,255,0.14);
+      border-radius:999px;
+      padding:6px 10px;
+      background:rgba(0,0,0,0.12);
+      color:var(--muted);
+      font-size:12px;
+      font-weight:900;
+      white-space:nowrap;
+    }
+
+    .grid{display:grid;grid-template-columns:420px 1fr;gap:14px}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+
+    .card{
+      padding:14px;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:0 18px 44px var(--shadow);
+      backdrop-filter:blur(10px);
+    }
+    .panel{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.14);
+      display:grid;
+      gap:12px;
+    }
+    .sectionTitle{margin:0;font-size:14px;font-weight:950;letter-spacing:0.2px}
+    .hint{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+
+    select, input[type="number"], input[type="text"]{
+      width:100%;
+      background:rgba(255,255,255,0.06);
+      color:var(--text);
+      border:1px solid rgba(255,255,255,0.14);
+      border-radius:12px;
+      padding:10px;
+      font-weight:800;
+      outline:none;
+    }
+    select:focus, input:focus{
+      border-color:rgba(59,130,246,0.40);
+      box-shadow:0 0 0 4px var(--focus);
+    }
+
+    .btn{
+      border:1px solid rgba(255,255,255,0.16);
+      background:rgba(255,255,255,0.08);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:950;
+      cursor:pointer;
+      transition:transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      white-space:nowrap;
+    }
+    .btn:hover{transform:translateY(-1px);background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.26)}
+    .btn.primary{background:rgba(59,130,246,0.18);border-color:rgba(59,130,246,0.34)}
+    .btn.good{background:var(--good);border-color:rgba(34,197,94,0.34)}
+    .btn.bad{background:var(--bad);border-color:rgba(239,68,68,0.34)}
+    .btn.ghost{background:rgba(0,0,0,0.16);}
+
+    .modeBanner{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      border-radius:16px;
+      padding:12px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.14);
+    }
+    .modeName{font-weight:1000;font-size:14px}
+    .modeDesc{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+    .timer{
+      display:flex;flex-direction:column;align-items:flex-end;gap:4px;
+      min-width:120px;
+    }
+    .timeBig{
+      font-weight:1000;
+      font-size:26px;
+      letter-spacing:0.6px;
+    }
+    .timeSmall{color:var(--muted);font-size:12px;font-weight:900}
+    .progressBar{
+      height:8px;border-radius:999px;
+      background:rgba(255,255,255,0.10);
+      border:1px solid rgba(255,255,255,0.12);
+      overflow:hidden;
+      width:100%;
+    }
+    .progressFill{
+      height:100%;
+      width:100%;
+      background:rgba(59,130,246,0.55);
+      transform-origin:left center;
+      transform:scaleX(1);
+    }
+
+    .qWrap{display:grid;gap:12px}
+    .qMeta{
+      display:flex;justify-content:space-between;align-items:center;gap:10px;
+      flex-wrap:wrap;
+    }
+    .qTitle{
+      margin:0;
+      font-weight:1000;
+      font-size:16px;
+      line-height:1.35;
+    }
+    .qIdx{color:var(--muted);font-size:12.5px;font-weight:900}
+
+    /* Good UI choices */
+    .choicesGood{display:grid;gap:10px}
+    .choiceBtn{
+      text-align:left;
+      width:100%;
+      padding:12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.14);
+      background:rgba(255,255,255,0.06);
+      color:var(--text);
+      font-weight:950;
+      cursor:pointer;
+      transition:transform 120ms ease, background 120ms ease, border-color 120ms ease;
+    }
+    .choiceBtn:hover{transform:translateY(-1px);background:rgba(255,255,255,0.09);border-color:rgba(255,255,255,0.26)}
+    .choiceBtn:disabled{opacity:0.7;cursor:not-allowed;transform:none}
+    .choiceBtn.selected{border-color:rgba(59,130,246,0.55);background:rgba(59,130,246,0.14)}
+    .choiceBtn.correct{border-color:rgba(34,197,94,0.55);background:rgba(34,197,94,0.14)}
+    .choiceBtn.wrong{border-color:rgba(239,68,68,0.55);background:rgba(239,68,68,0.14)}
+
+    /* High load choices: intentionally chaotic */
+    .choicesBad{
+      position:relative;
+      height:240px;
+      border-radius:16px;
+      border:1px dashed rgba(255,255,255,0.18);
+      background:
+        radial-gradient(500px 260px at 20% 30%, rgba(239,68,68,0.10), transparent 60%),
+        radial-gradient(520px 280px at 80% 70%, rgba(245,158,11,0.10), transparent 60%),
+        rgba(0,0,0,0.16);
+      overflow:hidden;
+    }
+    .badChoice{
+      position:absolute;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.20);
+      color:#111827;
+      font-weight:1000;
+      cursor:pointer;
+      user-select:none;
+      box-shadow:0 18px 36px rgba(0,0,0,0.25);
+      transform:rotate(var(--rot));
+    }
+    .badChoice:active{transform:scale(0.98) rotate(var(--rot))}
+    .badChoice.disabled{opacity:0.65;cursor:not-allowed}
+    .badChoice.selected{outline:3px solid rgba(255,255,255,0.9)}
+    .badChoice.correct{outline:3px solid rgba(34,197,94,0.9)}
+    .badChoice.wrong{outline:3px solid rgba(239,68,68,0.9)}
+
+    .feedbackBox{
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.14);
+      padding:12px;
+      display:grid;
+      gap:8px;
+    }
+    .fbTitle{font-weight:1000;font-size:13px}
+    .fbText{margin:0;color:rgba(229,231,235,0.86);font-size:13px;line-height:1.7;white-space:pre-wrap}
+
+    .stats{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px;
+    }
+    @media (max-width: 520px){ .stats{grid-template-columns:1fr} }
+    .stat{
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(255,255,255,0.06);
+      padding:10px;
+      display:grid;
+      gap:4px;
+    }
+    .statK{color:var(--muted);font-size:12px;font-weight:900}
+    .statV{font-weight:1000;font-size:16px}
+
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:16px;
+      transform:translateX(-50%);
+      padding:10px 12px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.16);
+      background:rgba(0,0,0,0.40);
+      color:var(--text);
+      font-size:12.5px;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity 180ms ease, transform 180ms ease;
+      backdrop-filter:blur(10px);
+      max-width:min(920px, 92vw);
+      text-align:center;
+    }
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+    .small{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+
+    .srOnly{
+      position:absolute!important;
+      width:1px;height:1px;
+      padding:0;margin:-1px;
+      overflow:hidden;clip:rect(0,0,0,0);
+      white-space:nowrap;border:0;
+    }
+  </style>
+</head>
+<body>
+<main class="app">
+  <section class="header">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h1>Week 11｜介面效率挑戰：High Load vs Good UI</h1>
+        <p class="sub">
+          期末派對互動環節用：先讓大家在高壓、干擾介面下出錯，再用 HCI 原則把同樣的題目「救回來」。
+          核心精神：從使用者變成設計師（用體驗教會概念）。
+        </p>
+      </div>
+      <span class="pill">Party Activity · HCI Principles</span>
+    </div>
+    <p class="sub">
+      建議流程：全班掃 QR → 先玩 <b>High Load</b>（3 題）→ 切到 <b>Good UI</b>（同題）→ 看對照結果 → 討論 Undo / Feedback / Error Prevention。
+    </p>
+  </section>
+
+  <section class="grid">
+    <!-- Left: Controls & Stats -->
+    <section class="card">
+      <div class="panel">
+        <p class="sectionTitle">設定</p>
+
+        <div>
+          <p class="hint" style="margin:0 0 6px 0">模式</p>
+          <select id="mode">
+            <option value="bad">High Load Mode（糟糕介面）</option>
+            <option value="good">Good UI Mode（救援介面）</option>
+          </select>
+          <p class="small" id="modeHelp"></p>
+        </div>
+
+        <div class="row">
+          <div style="flex:1;min-width:160px">
+            <p class="hint" style="margin:0 0 6px 0">每題秒數</p>
+            <input id="seconds" type="number" min="3" max="20" value="5" />
+          </div>
+          <div style="flex:1;min-width:160px">
+            <p class="hint" style="margin:0 0 6px 0">題數</p>
+            <input id="count" type="number" min="1" max="10" value="5" />
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn primary" id="start" type="button">開始挑戰</button>
+          <button class="btn" id="restart" type="button">重來（同設定）</button>
+          <button class="btn ghost" id="reset" type="button">重置資料</button>
+        </div>
+
+        <div class="feedbackBox">
+          <div class="fbTitle">主持人提示（可念給全班）</div>
+          <p class="fbText" id="hostScript"></p>
+        </div>
+
+        <p class="sectionTitle">即時統計</p>
+        <div class="stats">
+          <div class="stat">
+            <div class="statK">目前進度</div>
+            <div class="statV" id="statProgress">—</div>
+          </div>
+          <div class="stat">
+            <div class="statK">剩餘時間</div>
+            <div class="statV" id="statTime">—</div>
+          </div>
+          <div class="stat">
+            <div class="statK">答對</div>
+            <div class="statV" id="statCorrect">—</div>
+          </div>
+          <div class="stat">
+            <div class="statK">答錯 / 逾時</div>
+            <div class="statV" id="statWrong">—</div>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between">
+          <span class="pill" id="undoPill">Undo：關閉</span>
+          <button class="btn good" id="undoBtn" type="button" disabled>撤銷（Undo）</button>
+        </div>
+        <p class="small">
+          在 <b>Good UI</b> 模式，Undo 會開啟：你可以撤回上一個選擇（體現「使用者控制與自由」）。
+          在 <b>High Load</b> 模式，Undo 會關閉：讓人更焦慮、更怕按錯。
+        </p>
+      </div>
+    </section>
+
+    <!-- Right: Quiz -->
+    <section class="card">
+      <div class="panel">
+        <div class="modeBanner" id="banner">
+          <div>
+            <div class="modeName" id="bannerName">—</div>
+            <p class="modeDesc" id="bannerDesc"></p>
+          </div>
+          <div class="timer">
+            <div class="timeBig" id="timeBig">—</div>
+            <div class="timeSmall">倒數</div>
+            <div class="progressBar" aria-hidden="true">
+              <div class="progressFill" id="progressFill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="qWrap" id="qWrap" aria-live="polite">
+          <div class="qMeta">
+            <div>
+              <div class="qIdx" id="qIdx">—</div>
+              <p class="qTitle" id="qTitle">按「開始挑戰」開始。</p>
+            </div>
+            <span class="pill" id="loadPill">Cognitive Load</span>
+          </div>
+
+          <div id="choicesArea"></div>
+
+          <div class="feedbackBox">
+            <div class="fbTitle">回饋（Feedback）</div>
+            <p class="fbText" id="fbText">尚未開始。</p>
+          </div>
+
+          <div class="row">
+            <button class="btn primary" id="next" type="button" disabled>下一題</button>
+            <button class="btn ghost" id="copyResult" type="button" disabled>複製結果摘要</button>
+          </div>
+
+          <p class="small" id="endHint"></p>
+        </div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const ui = {
+    mode: $("mode"),
+    seconds: $("seconds"),
+    count: $("count"),
+    start: $("start"),
+    restart: $("restart"),
+    reset: $("reset"),
+
+    modeHelp: $("modeHelp"),
+    hostScript: $("hostScript"),
+
+    statProgress: $("statProgress"),
+    statTime: $("statTime"),
+    statCorrect: $("statCorrect"),
+    statWrong: $("statWrong"),
+
+    undoPill: $("undoPill"),
+    undoBtn: $("undoBtn"),
+
+    bannerName: $("bannerName"),
+    bannerDesc: $("bannerDesc"),
+    timeBig: $("timeBig"),
+    progressFill: $("progressFill"),
+
+    qIdx: $("qIdx"),
+    qTitle: $("qTitle"),
+    choicesArea: $("choicesArea"),
+    fbText: $("fbText"),
+
+    next: $("next"),
+    copyResult: $("copyResult"),
+    endHint: $("endHint"),
+
+    toast: $("toast"),
+  };
+
+  function showToast(text){
+    ui.toast.textContent = text;
+    ui.toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => ui.toast.classList.remove("show"), 1400);
+  }
+
+  function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+  const BANK = [
+    {
+      q: "哪個原則與「撤銷（Undo）」操作最相關？",
+      choices: ["一致性與標準", "使用者控制與自由", "美觀與簡潔設計", "錯誤預防"],
+      ans: 1,
+      why: "Undo 讓使用者能撤回操作、回到上一狀態，降低犯錯成本，提升掌控感與心理安全感（使用者控制與自由）。"
+    },
+    {
+      q: "付款失敗只顯示「錯誤」但不說原因與下一步，最違反哪個原則？",
+      choices: ["回饋（Feedback）", "一致性與標準", "彈性與效率", "可見性"],
+      ans: 0,
+      why: "回饋要讓使用者知道發生什麼、結果是什麼、接下來怎麼做。只丟一句「錯誤」會讓人更焦慮。"
+    },
+    {
+      q: "把「感應區」畫得很明顯並提示停留 1 秒，最直接改善的是？",
+      choices: ["可供性（Affordance）", "美觀與簡潔", "幫助與文件", "一致性"],
+      ans: 0,
+      why: "讓人一看就知道在哪裡感應、怎麼做，降低猜測與嘗試成本，屬於可供性／線索設計。"
+    },
+    {
+      q: "把常見錯誤在發生前就用設計限制住，屬於哪個原則？",
+      choices: ["錯誤預防", "使用者控制與自由", "可見性", "一致性與標準"],
+      ans: 0,
+      why: "錯誤預防是讓錯誤「更難發生」，而不是發生後才跳警告。"
+    },
+    {
+      q: "高壓倒數＋資訊干擾會讓人更容易出錯，主要是因為？",
+      choices: ["認知負荷上升", "一致性提升", "可供性變好", "回饋變清楚"],
+      ans: 0,
+      why: "時間壓力與干擾會吃掉認知資源，導致判斷與操作變慢、錯誤率上升。"
+    },
+    {
+      q: "讓按鈕位置與命名保持一致，最符合哪個原則？",
+      choices: ["一致性與標準", "錯誤預防", "使用者控制與自由", "美觀與簡潔設計"],
+      ans: 0,
+      why: "一致性降低學習成本與操作負擔，使用者不用每次重新理解。"
+    },
+    {
+      q: "介面太多裝飾、資訊塞滿，容易造成哪種問題？",
+      choices: ["認知負荷提高", "回饋變清楚", "錯誤預防提升", "更有效率"],
+      ans: 0,
+      why: "資訊太多會讓人找不到重點、注意力被分散，認知負荷上升。"
+    }
+  ];
+
+  const MODE_META = {
+    bad: {
+      name: "High Load Mode（糟糕介面）",
+      desc: "故意增加干擾、降低可讀性、關閉 Undo，讓你感受壓力下的出錯。",
+      host: [
+        "等一下你們會被介面折磨 30 秒，請不要怪自己。",
+        "這不是測你會不會，是讓你感受：糟糕介面會讓人變笨。",
+        "看到倒數就會緊張，正常。點錯也正常。"
+      ],
+      allowUndo: false
+    },
+    good: {
+      name: "Good UI Mode（救援介面）",
+      desc: "同樣題目，但排版更清楚、回饋更明確，並開啟 Undo 讓你可撤回選擇。",
+      host: [
+        "同一批題目，介面換好，你會發現自己突然變聰明。",
+        "重點不是你變強，是設計把你的認知負擔拿掉了。",
+        "Undo 會開啟：你可以撤回上一個選擇（使用者控制與自由）。"
+      ],
+      allowUndo: true
+    }
+  };
+
+  let state = {
+    running: false,
+    mode: "bad",
+    perQSeconds: 5,
+    qCount: 5,
+    order: [],
+    idx: 0,
+    timeLeft: 0,
+    timerId: null,
+    selected: null,
+    history: [], // {qIndex, selected, correct, timeout, mode}
+    correct: 0,
+    wrong: 0,
+    lastAction: null // for undo: {idx, prevSelected, prevHistoryLen, prevCorrect, prevWrong}
+  };
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function setModeUI(mode){
+    const m = MODE_META[mode];
+    ui.bannerName.textContent = m.name;
+    ui.bannerDesc.textContent = m.desc;
+    ui.modeHelp.textContent = "目前模式： " + m.name + "。 " + (mode === "bad"
+      ? "目標：製造高負荷，讓大家先『感受問題』。"
+      : "目標：同題救援，讓大家『看見設計的力量』。");
+
+    ui.hostScript.textContent = m.host.join("\n");
+    ui.undoBtn.disabled = !m.allowUndo || !state.running;
+    ui.undoPill.textContent = "Undo：" + (m.allowUndo ? "開啟" : "關閉");
+    ui.undoPill.style.borderColor = m.allowUndo ? "rgba(34,197,94,0.34)" : "rgba(239,68,68,0.34)";
+    ui.undoPill.style.background = m.allowUndo ? "rgba(34,197,94,0.14)" : "rgba(239,68,68,0.14)";
+  }
+
+  function setStats(){
+    const total = state.qCount;
+    ui.statProgress.textContent = state.running ? `${state.idx + 1} / ${total}` : "—";
+    ui.statTime.textContent = state.running ? `${state.timeLeft.toFixed(1)}s` : "—";
+    ui.statCorrect.textContent = String(state.correct);
+    ui.statWrong.textContent = String(state.wrong);
+  }
+
+  function stopTimer(){
+    if (state.timerId){
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function startTimer(){
+    stopTimer();
+    const start = performance.now();
+    const totalMs = state.perQSeconds * 1000;
+    state.timeLeft = state.perQSeconds;
+
+    state.timerId = setInterval(() => {
+      const elapsed = performance.now() - start;
+      const remain = Math.max(0, totalMs - elapsed);
+      state.timeLeft = remain / 1000;
+
+      ui.timeBig.textContent = state.timeLeft.toFixed(2);
+      const ratio = remain / totalMs;
+      ui.progressFill.style.transform = `scaleX(${ratio})`;
+      setStats();
+
+      if (remain <= 0){
+        onTimeout();
+      }
+    }, 50);
+  }
+
+  function lockChoices(){
+    const mode = state.mode;
+    if (mode === "good"){
+      ui.choicesArea.querySelectorAll("button.choiceBtn").forEach(b => b.disabled = true);
+    } else {
+      ui.choicesArea.querySelectorAll(".badChoice").forEach(d => d.classList.add("disabled"));
+    }
+  }
+
+  function clearChoiceStyles(){
+    const mode = state.mode;
+    if (mode === "good"){
+      ui.choicesArea.querySelectorAll("button.choiceBtn").forEach(b => {
+        b.classList.remove("selected","correct","wrong");
+      });
+    } else {
+      ui.choicesArea.querySelectorAll(".badChoice").forEach(d => {
+        d.classList.remove("selected","correct","wrong","disabled");
+      });
+    }
+  }
+
+  function renderQuestion(){
+    ui.endHint.textContent = "";
+    ui.next.disabled = true;
+    ui.copyResult.disabled = true;
+    state.selected = null;
+    state.lastAction = null;
+
+    const qBankIndex = state.order[state.idx];
+    const item = BANK[qBankIndex];
+
+    ui.qIdx.textContent = `第 ${state.idx + 1} 題 / ${state.qCount} 題`;
+    ui.qTitle.textContent = item.q;
+
+    // Reset feedback
+    ui.fbText.textContent = "作答中…";
+    ui.timeBig.textContent = state.perQSeconds.toFixed(2);
+    ui.progressFill.style.transform = "scaleX(1)";
+
+    // Render choices depending on mode
+    ui.choicesArea.innerHTML = "";
+    clearChoiceStyles();
+
+    if (state.mode === "good"){
+      const wrap = document.createElement("div");
+      wrap.className = "choicesGood";
+      item.choices.forEach((c, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choiceBtn";
+        btn.textContent = c;
+        btn.addEventListener("click", () => choose(i));
+        wrap.appendChild(btn);
+      });
+      ui.choicesArea.appendChild(wrap);
+    } else {
+      const area = document.createElement("div");
+      area.className = "choicesBad";
+
+      // Place options randomly, overlapping, different sizes/colors/rotations
+      const colors = [
+        "#a78bfa", "#f59e0b", "#22c55e", "#06b6d4", "#fb7185", "#60a5fa"
+      ];
+
+      item.choices.forEach((c, i) => {
+        const d = document.createElement("div");
+        d.className = "badChoice";
+        d.textContent = c;
+
+        const w = 120 + Math.floor(Math.random() * 140);
+        const h = 38 + Math.floor(Math.random() * 18);
+
+        const left = Math.floor(Math.random() * 70); // %
+        const top  = Math.floor(Math.random() * 72); // %
+
+        const rot = (-8 + Math.random() * 16).toFixed(1) + "deg";
+
+        d.style.width = w + "px";
+        d.style.height = h + "px";
+        d.style.left = left + "%";
+        d.style.top = top + "%";
+        d.style.background = colors[i % colors.length];
+        d.style.setProperty("--rot", rot);
+
+        d.addEventListener("click", () => {
+          if (d.classList.contains("disabled")) return;
+          choose(i);
+        });
+
+        area.appendChild(d);
+      });
+
+      ui.choicesArea.appendChild(area);
+    }
+
+    setModeUI(state.mode);
+    setStats();
+    startTimer();
+  }
+
+  function choose(choiceIndex){
+    if (!state.running) return;
+    if (state.selected !== null) return;
+
+    const qBankIndex = state.order[state.idx];
+    const item = BANK[qBankIndex];
+
+    state.selected = choiceIndex;
+    stopTimer();
+
+    // Save for undo (only in good mode)
+    state.lastAction = {
+      idx: state.idx,
+      prevSelected: null,
+      prevHistoryLen: state.history.length,
+      prevCorrect: state.correct,
+      prevWrong: state.wrong
+    };
+
+    const isCorrect = (choiceIndex === item.ans);
+    if (isCorrect) state.correct += 1;
+    else state.wrong += 1;
+
+    state.history.push({
+      qIndex: qBankIndex,
+      selected: choiceIndex,
+      correct: isCorrect,
+      timeout: false,
+      mode: state.mode
+    });
+
+    applyChoiceFeedback(choiceIndex, item.ans);
+    ui.fbText.textContent = (isCorrect ? "✅ 正確\n" : "❌ 錯誤\n") + item.why;
+
+    ui.next.disabled = false;
+    ui.copyResult.disabled = false;
+
+    // Undo enabled only in good mode and only after a choice
+    ui.undoBtn.disabled = !(MODE_META[state.mode].allowUndo);
+    setStats();
+  }
+
+  function applyChoiceFeedback(selected, ans){
+    if (state.mode === "good"){
+      const btns = ui.choicesArea.querySelectorAll("button.choiceBtn");
+      btns.forEach((b, i) => {
+        if (i === selected) b.classList.add("selected");
+        if (i === ans) b.classList.add("correct");
+        if (i === selected && selected !== ans) b.classList.add("wrong");
+      });
+      lockChoices();
+    } else {
+      const divs = ui.choicesArea.querySelectorAll(".badChoice");
+      divs.forEach((d, i) => {
+        if (i === selected) d.classList.add("selected");
+        if (i === ans) d.classList.add("correct");
+        if (i === selected && selected !== ans) d.classList.add("wrong");
+      });
+      lockChoices();
+    }
+  }
+
+  function onTimeout(){
+    if (!state.running) return;
+    stopTimer();
+    if (state.selected !== null) return;
+
+    const qBankIndex = state.order[state.idx];
+    const item = BANK[qBankIndex];
+
+    state.wrong += 1;
+    state.history.push({
+      qIndex: qBankIndex,
+      selected: null,
+      correct: false,
+      timeout: true,
+      mode: state.mode
+    });
+
+    ui.fbText.textContent = "⏱️ 逾時\n你沒有在時間內作答。\n" + item.why;
+
+    // In timeout, show correct answer highlight
+    applyChoiceFeedback(-1, item.ans);
+
+    ui.next.disabled = false;
+    ui.copyResult.disabled = false;
+
+    ui.undoBtn.disabled = true;
+    setStats();
+  }
+
+  function nextQ(){
+    if (!state.running) return;
+
+    // If last question ended, show summary
+    if (state.idx >= state.qCount - 1){
+      finish();
+      return;
+    }
+
+    state.idx += 1;
+    renderQuestion();
+  }
+
+  function finish(){
+    state.running = false;
+    stopTimer();
+    ui.next.disabled = true;
+    ui.undoBtn.disabled = true;
+
+    const total = state.qCount;
+    const acc = total > 0 ? Math.round((state.correct / total) * 100) : 0;
+
+    const byMode = state.history.reduce((accu, h) => {
+      const k = h.mode;
+      if (!accu[k]) accu[k] = {correct:0, wrong:0, timeout:0, total:0};
+      accu[k].total += 1;
+      if (h.timeout) accu[k].timeout += 1;
+      if (h.correct) accu[k].correct += 1;
+      else accu[k].wrong += 1;
+      return accu;
+    }, {});
+
+    const lines = [];
+    lines.push("本輪結束。");
+    lines.push(`總題數：${total}`);
+    lines.push(`答對：${state.correct}；答錯/逾時：${state.wrong}`);
+    lines.push(`正確率：${acc}%`);
+    lines.push("");
+    lines.push("重點提問（給全班）：");
+    lines.push("1) 你剛剛出錯，是因為你不會，還是因為介面讓你更難做到？");
+    lines.push("2) 有 Undo 的時候，你的焦慮有沒有下降？為什麼？（使用者控制與自由）");
+    lines.push("3) 你覺得哪個改動最有感？回饋？排版？防錯？一致性？");
+
+    ui.qIdx.textContent = "完成";
+    ui.qTitle.textContent = "你不是變笨了，是介面讓你更難做對。";
+    ui.fbText.textContent = lines.join("\n");
+    ui.endHint.textContent = "提示：切換模式再玩一次（先 High Load，再 Good UI），比較錯誤率與感受差異。";
+
+    ui.copyResult.disabled = false;
+
+    ui.timeBig.textContent = "0.00";
+    ui.progressFill.style.transform = "scaleX(0)";
+    setStats();
+    showToast("本輪完成");
+  }
+
+  function buildOrder(){
+    // Use first N shuffled from BANK
+    const n = clamp(parseInt(ui.count.value || "5", 10), 1, 10);
+    const pool = shuffle([...Array(BANK.length).keys()]);
+    return pool.slice(0, Math.min(n, BANK.length));
+  }
+
+  function start(){
+    state.mode = ui.mode.value;
+    state.perQSeconds = clamp(parseFloat(ui.seconds.value || "5"), 3, 20);
+    state.qCount = clamp(parseInt(ui.count.value || "5", 10), 1, 10);
+
+    state.order = buildOrder();
+    state.qCount = state.order.length;
+
+    state.idx = 0;
+    state.history = [];
+    state.correct = 0;
+    state.wrong = 0;
+    state.running = true;
+
+    ui.undoBtn.disabled = true;
+    ui.copyResult.disabled = true;
+
+    renderQuestion();
+    showToast("開始");
+  }
+
+  function restart(){
+    if (!state.order.length){
+      start();
+      return;
+    }
+    // Keep same settings & same question order to enable fair comparison between modes
+    state.mode = ui.mode.value;
+    state.perQSeconds = clamp(parseFloat(ui.seconds.value || String(state.perQSeconds)), 3, 20);
+    state.idx = 0;
+    state.history = [];
+    state.correct = 0;
+    state.wrong = 0;
+    state.running = true;
+
+    renderQuestion();
+    showToast("已重來（同題）");
+  }
+
+  function resetAll(){
+    stopTimer();
+    state = {
+      running:false,
+      mode:"bad",
+      perQSeconds:5,
+      qCount:5,
+      order:[],
+      idx:0,
+      timeLeft:0,
+      timerId:null,
+      selected:null,
+      history:[],
+      correct:0,
+      wrong:0,
+      lastAction:null
+    };
+    ui.mode.value = "bad";
+    ui.seconds.value = "5";
+    ui.count.value = "5";
+
+    ui.qIdx.textContent = "—";
+    ui.qTitle.textContent = "按「開始挑戰」開始。";
+    ui.choicesArea.innerHTML = "";
+    ui.fbText.textContent = "尚未開始。";
+    ui.endHint.textContent = "";
+    ui.timeBig.textContent = "—";
+    ui.progressFill.style.transform = "scaleX(1)";
+
+    ui.next.disabled = true;
+    ui.undoBtn.disabled = true;
+    ui.copyResult.disabled = true;
+
+    setModeUI("bad");
+    setStats();
+    showToast("已重置");
+  }
+
+  function undo(){
+    if (!MODE_META[state.mode].allowUndo) return;
+    if (!state.running) return;
+
+    const last = state.history[state.history.length - 1];
+    if (!last) return;
+    if (last.timeout) {
+      showToast("逾時無法撤銷");
+      return;
+    }
+    if (state.selected === null){
+      // Already moved on or not selected in current
+      showToast("目前無可撤銷的選擇");
+      return;
+    }
+
+    // Revert score & history
+    const qBankIndex = state.order[state.idx];
+    if (last.qIndex !== qBankIndex){
+      showToast("只能撤銷本題選擇");
+      return;
+    }
+
+    // Remove last history entry
+    state.history.pop();
+
+    // Recompute score (safe & simple)
+    state.correct = state.history.filter(h => h.correct).length;
+    state.wrong = state.history.filter(h => !h.correct).length;
+
+    // Reset selection and UI, restart timer with remaining full time (simple)
+    state.selected = null;
+    ui.fbText.textContent = "已撤銷。請重新作答（Undo）。";
+    ui.next.disabled = true;
+    ui.copyResult.disabled = true;
+
+    // Re-render current question (preserve question text)
+    const item = BANK[qBankIndex];
+    ui.qTitle.textContent = item.q;
+    clearChoiceStyles();
+    if (state.mode === "good"){
+      ui.choicesArea.querySelectorAll("button.choiceBtn").forEach(b => b.disabled = false);
+    } else {
+      ui.choicesArea.querySelectorAll(".badChoice").forEach(d => d.classList.remove("disabled"));
+    }
+
+    ui.undoBtn.disabled = true;
+    setStats();
+    startTimer();
+    showToast("已撤銷");
+  }
+
+  function copyResult(){
+    const total = state.history.length;
+    const correct = state.history.filter(h => h.correct).length;
+    const timeout = state.history.filter(h => h.timeout).length;
+    const wrongOnly = total - correct - timeout;
+
+    const mode = MODE_META[ui.mode.value].name;
+
+    const lines = [];
+    lines.push("Week 11｜介面效率挑戰 結果摘要");
+    lines.push(`模式：${mode}`);
+    lines.push(`每題秒數：${clamp(parseFloat(ui.seconds.value || "5"), 3, 20)}s`);
+    lines.push(`題數：${total}`);
+    lines.push(`答對：${correct}`);
+    lines.push(`答錯：${wrongOnly}`);
+    lines.push(`逾時：${timeout}`);
+    lines.push("");
+    lines.push("討論引導：");
+    lines.push("- 你覺得出錯是因為你不會，還是介面增加了認知負荷？");
+    lines.push("- Undo 會不會降低焦慮？為什麼？（使用者控制與自由）");
+    lines.push("- 哪個原則的改動最有感？Feedback / Error Prevention / Consistency");
+
+    navigator.clipboard.writeText(lines.join("\n"))
+      .then(() => showToast("已複製結果摘要"))
+      .catch(() => showToast("複製失敗（瀏覽器限制）"));
+  }
+
+  // Events
+  ui.mode.addEventListener("change", () => {
+    setModeUI(ui.mode.value);
+    if (state.running){
+      // switching mode mid-run resets current run
+      stopTimer();
+      state.running = false;
+      ui.next.disabled = true;
+      ui.undoBtn.disabled = true;
+      ui.copyResult.disabled = true;
+      ui.fbText.textContent = "已切換模式。請重新開始挑戰。";
+      ui.qTitle.textContent = "按「開始挑戰」開始。";
+      ui.choicesArea.innerHTML = "";
+      ui.timeBig.textContent = "—";
+      ui.progressFill.style.transform = "scaleX(1)";
+      setStats();
+      showToast("已切換模式，請重新開始");
+    }
+  });
+
+  ui.start.addEventListener("click", start);
+  ui.restart.addEventListener("click", restart);
+  ui.reset.addEventListener("click", resetAll);
+
+  ui.next.addEventListener("click", () => {
+    ui.next.disabled = true;
+    ui.undoBtn.disabled = true;
+    nextQ();
+  });
+
+  ui.undoBtn.addEventListener("click", undo);
+  ui.copyResult.addEventListener("click", copyResult);
+
+  // Init
+  setModeUI(ui.mode.value);
+  setStats();
+  ui.timeBig.textContent = "—";
+  ui.progressFill.style.transform = "scaleX(1)";
+</script>
+</body>
+</html>
